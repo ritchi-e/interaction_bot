@@ -74,6 +74,20 @@ function MiniWave() {
   );
 }
 
+/** Drawn arrows so mobile browsers cannot swap them for emoji glyphs. */
+function ArrowMark({ dir = "ne" }: { dir?: "ne" | "se" | "up" }) {
+  const paths = {
+    ne: "M3.2 12.8 L12.8 3.2 M12.8 3.2 H6.4 M12.8 3.2 V9.6",
+    se: "M3.2 3.2 L12.8 12.8 M12.8 12.8 H6.4 M12.8 12.8 V6.4",
+    up: "M8 13.2 V2.8 M8 2.8 L3.2 7.6 M8 2.8 L12.8 7.6",
+  } as const;
+  return (
+    <svg className={`ui-arrow ui-arrow-${dir}`} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d={paths[dir]} />
+    </svg>
+  );
+}
+
 export function PhonwaHome() {
   const [activeStep, setActiveStep] = useState(0);
   const [navOpen, setNavOpen] = useState(false);
@@ -108,7 +122,7 @@ export function PhonwaHome() {
               <span className="status-dot"></span>
               <span>Phonwa voice agents are live, 24/7</span>
               <a href="#how-it-works">
-                See how it works <span aria-hidden="true">↗</span>
+                See how it works <ArrowMark />
               </a>
             </div>
           </div>
@@ -131,10 +145,10 @@ export function PhonwaHome() {
             </nav>
             <div className="header-actions">
               <Link className="text-link header-login" href="/login?mode=login">
-                Sign in <span aria-hidden="true">↗</span>
+                Sign in <ArrowMark />
               </Link>
               <a className="button button-dark header-cta" href="#contact" onClick={onContactClick}>
-                Book a walkthrough <span aria-hidden="true">↗</span>
+                Book a walkthrough <ArrowMark />
               </a>
               <button
                 className="menu-toggle"
@@ -205,7 +219,7 @@ export function PhonwaHome() {
                 <span>languages ready to speak</span>
               </Reveal>
               <Reveal dir="right" className="strip-arrow" aria-hidden="true" delay={0.35}>
-                ↘
+                <ArrowMark dir="se" />
               </Reveal>
             </section>
 
@@ -309,7 +323,7 @@ export function PhonwaHome() {
                   work.
                 </p>
                 <a className="button button-dark" href="#contact" onClick={onContactClick}>
-                  See it in action <span aria-hidden="true">↗</span>
+                  See it in action <ArrowMark />
                 </a>
               </Reveal>
 
@@ -327,7 +341,9 @@ export function PhonwaHome() {
                         <h3>{step.title}</h3>
                         <p>{step.body}</p>
                       </div>
-                      <span className="step-arrow">↗</span>
+                      <span className="step-arrow">
+                        <ArrowMark />
+                      </span>
                     </motion.div>
                   </StaggerItem>
                 ))}
@@ -375,7 +391,7 @@ export function PhonwaHome() {
                 </h2>
                 <p>See what a voice agent built around your business can do.</p>
                 <a className="button button-lime" href="mailto:hello@phonwa.ai">
-                  Talk to the Phonwa team <span aria-hidden="true">↗</span>
+                  Talk to the Phonwa team <ArrowMark />
                 </a>
               </Reveal>
               <Reveal dir="right" delay={0.2} duration={1} className="cta-evervault" distance={80}>
@@ -406,7 +422,9 @@ export function PhonwaHome() {
                   <a href="#contact" onClick={onContactClick}>
                     Book a walkthrough
                   </a>
-                  <a href="/login?mode=login">Sign in ↗</a>
+                  <a href="/login?mode=login">
+                  Sign in <ArrowMark />
+                </a>
                 </div>
                 <div>
                   <span className="footer-label">Read</span>
@@ -419,7 +437,9 @@ export function PhonwaHome() {
             <div className="footer-bottom">
               <span>© {new Date().getFullYear()} Phonwa Technologies</span>
               <span>Made for conversations worth having.</span>
-              <a href="#top">Back to top ↑</a>
+              <a href="#top">
+              Back to top <ArrowMark dir="up" />
+            </a>
             </div>
           </footer>
         </div>
