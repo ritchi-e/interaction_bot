@@ -13,7 +13,12 @@ from apps.calls.models import CallRequest, ContextViolation, Lead
 from apps.calls.services import apply_decision
 from apps.compliance.models import CallPermission
 from apps.campaigns.models import Campaign, OutboundTemplateMessage
-from apps.campaigns.prompt_compiler import MINIMAL_DOGRAH_PROMPT, compile_system_prompt, facts_block
+from apps.campaigns.prompt_compiler import (
+    MINIMAL_DOGRAH_PROMPT,
+    brand_business_name,
+    compile_system_prompt,
+    facts_block,
+)
 from apps.campaigns.serializers import CampaignSerializer
 from apps.compliance.phones import normalise_indian_mobile
 
@@ -143,6 +148,94 @@ class CampaignViewSet(viewsets.ModelViewSet):
         call_request.refresh_from_db()
         return Response(CallRequestSerializer(call_request).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["post"], url_path="import-contacts")
+    def import_contacts(self, request, pk=None):
+        """Upload contacts for outbound dialling.
+
+        Body: { "contacts": [ {"phone": "...", "name": "..." }, ... ], "queue_calls": true }
+        Creates leads (+ permanent permission) and optionally queues CallRequests.
+        """
+        campaign = self.get_object()
+        raw = request.data.get("contacts") or []
+        if not isinstance(raw, list) or not raw:
+            return Response(
+                {"detail": "Send a non-empty contacts array with phone numbers."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(raw) > 500:
+            return Response({"detail": "Limit is 500 contacts per upload."}, status=status.HTTP_400_BAD_REQUEST)
+
+        queue_calls = bool(request.data.get("queue_calls", True))
+        created = 0
+        updated = 0
+        queued = 0
+        skipped = 0
+        errors: list[str] = []
+
+        for index, row in enumerate(raw):
+            if not isinstance(row, dict):
+                skipped += 1
+                continue
+            phone = normalise_indian_mobile(str(row.get("phone") or row.get("Phone") or ""))
+            if phone is None:
+                skipped += 1
+                errors.append(f"Row {index + 1}: invalid phone")
+                continue
+            name = str(row.get("name") or row.get("Name") or "").strip()[:200]
+            lead, was_created = Lead.objects.get_or_create(
+                organisation=campaign.organisation,
+                phone_e164=phone,
+                defaults={"name": name or "Contact", "campaign": campaign},
+            )
+            if was_created:
+                created += 1
+            else:
+                updated += 1
+                fields = []
+                if name and lead.name != name:
+                    lead.name = name
+                    fields.append("name")
+                if lead.campaign_id != campaign.id:
+                    lead.campaign = campaign
+                    fields.append("campaign")
+                if fields:
+                    lead.save(update_fields=[*fields, "updated_at"])
+
+            CallPermission.objects.get_or_create(
+                organisation=campaign.organisation,
+                phone_e164=phone,
+                defaults={"is_permanent": True},
+            )
+
+            if not queue_calls:
+                continue
+            call_request = CallRequest.objects.create(
+                organisation=campaign.organisation,
+                lead=lead,
+                campaign=campaign,
+                status="queued",
+                is_test=False,
+            )
+            try:
+                apply_decision(call_request, sync=False)
+                queued += 1
+            except Exception as exc:  # noqa: BLE001
+                call_request.status = "failed"
+                call_request.skip_reason = "queue_error"
+                call_request.save(update_fields=["status", "skip_reason", "updated_at"])
+                errors.append(f"{phone}: {exc}")
+
+        return Response(
+            {
+                "created": created,
+                "updated": updated,
+                "queued": queued,
+                "skipped": skipped,
+                "errors": errors[:20],
+            },
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=True, methods=["post"], url_path="outbound-messages")
     def outbound_messages(self, request, pk=None):
         campaign = self.get_object()
@@ -175,8 +268,7 @@ class InternalCampaignContextView(APIView):
         )
         if campaign is None or not hasattr(campaign, "context"):
             return Response({"detail": "unknown campaign"}, status=status.HTTP_404_NOT_FOUND)
-        profile = getattr(campaign.organisation, "profile", None)
-        business_name = profile.display_name if profile and profile.display_name else campaign.organisation.name
+        business_name = brand_business_name(campaign)
         context = campaign.context
         facts = facts_block(context, business_name)
         prompt = compile_system_prompt(campaign)
@@ -198,6 +290,15 @@ class InternalCampaignContextView(APIView):
                     facts = f"{facts}\n\n{job_block}"
                     prompt = prompt.rstrip() + f"\n\n{job_block}\n"
                     locum_templates = payload["templates"]
+        safe_pitch = ""
+        if (campaign.name or "").strip().lower() == "phonwa originals":
+            safe_pitch = (
+                "Phonwa भारतीय businesses के लिए AI voice agents बनाती है। "
+                "ये दिन-रात calls संभालते हैं, हिंदी और अंग्रेज़ी दोनों में बात कर सकते हैं, "
+                "और male तथा female दोनों voices उपलब्ध हैं। "
+                "Reception, patient follow-up, sales और feedback — इन सब में मदद करते हैं। "
+                "क्या मैं और detail बताऊँ?"
+            )
         return Response(
             {
                 "campaign_id": str(campaign.id),
@@ -208,6 +309,7 @@ class InternalCampaignContextView(APIView):
                 "competitors": context.competitors or [],
                 "voice_model": voice_preset_for(campaign),
                 "locum_templates": locum_templates,
+                "safe_pitch": safe_pitch,
             }
         )
 

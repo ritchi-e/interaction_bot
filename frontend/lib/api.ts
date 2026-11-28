@@ -1,6 +1,7 @@
 export type User = {
   id: number;
   email: string;
+  name: string;
   organisation: string;
   organisation_name: string;
   organisation_slug: string;

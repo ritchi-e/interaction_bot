@@ -9,8 +9,19 @@ body {
 }
 
 body:not(:has(.phonwa-home)) {
-  background: #f5f9fb;
-  color: #0b1220;
+  background: #fbf9f4;
+  color: #0e1317;
+  font-family: "DM Sans", "Helvetica Neue", sans-serif;
+}
+
+.phonwa-app {
+  font-family: "DM Sans", "Helvetica Neue", sans-serif;
+}
+
+.phonwa-app h1,
+.phonwa-app h2,
+.phonwa-app h3 {
+  font-family: "Sora", "Helvetica Neue", sans-serif;
 }
 
 @layer utilities {

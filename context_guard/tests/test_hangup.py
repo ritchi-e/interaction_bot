@@ -65,6 +65,22 @@ def test_interest_does_not_end_the_call():
     assert not caller_is_done(_user("yes tell me about the offer"))
 
 
+def test_thanks_after_invite_question_continues():
+    """STT often returns English 'Thank you.' after a Hindi invite question."""
+    invite = (
+        "नमस्ते, मैं Aditya बोल रहा हूँ Phonwa से। क्या मैं बता सकता हूँ कि ये "
+        "आपके business में कैसे fit हो सकता है?"
+    )
+    msgs = [
+        {"role": "assistant", "content": invite},
+        {"role": "user", "content": "Thank you."},
+    ]
+    assert not caller_is_done(msgs)
+    assert caller_wants_more(msgs)
+    # Without the invite, bare thanks still ends the call.
+    assert caller_is_done(_user("Thank you."))
+
+
 def test_an_unfinished_phrase_waits_for_the_sentence_to_end():
     spoken, rest = take_complete("one two three four five six seven eight")
     assert spoken == []

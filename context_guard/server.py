@@ -41,7 +41,7 @@ from dialogue.graph import (
     step_block,
     yes_should_explain,
 )
-from dialogue.style import apply_style, choose_tag
+from dialogue.style import apply_style, choose_tag, strip_style
 from dialogue.intent import classify
 from dialogue.state import load_record, load_state, save_record, save_state
 from spoken_numbers import expand_numbers, speakable_hindi
@@ -53,6 +53,7 @@ from guard import (
     closing_instruction,
     closing_line,
     without_end_call,
+    without_handoff,
     extract_ids,
     force_sampling,
     guard_text,
@@ -62,6 +63,15 @@ from guard import (
     split_sentences,
     take_complete,
     validate_sentence,
+)
+
+# Spoken when the model wrongly calls request_handoff after the caller asked
+# to hear more. Prefer policy.safe_pitch when the campaign provides one.
+DEFAULT_SAFE_PITCH = (
+    "Phonwa भारतीय businesses के लिए AI voice agents बनाती है। "
+    "ये दिन-रात calls संभालते हैं, हिंदी और अंग्रेज़ी दोनों में बात कर सकते हैं, "
+    "और male तथा female दोनों voices उपलब्ध हैं। "
+    "क्या मैं मुख्य use cases भी बता दूँ?"
 )
 
 app = FastAPI(title="context-guard")
@@ -318,6 +328,12 @@ def styled(text, policy, user_text="", mode="", tone=""):
     spoken = for_speech(text, policy)
     if not spoken:
         return spoken
+    voice = (policy.get("voice_model") or "").strip().lower()
+    # Maya presets (hi_male / hi_female / …) have no style controls. Tags like
+    # <neutral> / <chat> are spoken as words, and a tag before ".online" also
+    # breaks emails. Strip only — do not inject tags for these voices.
+    if voice.startswith(("hi_", "en_")) or "maya" in voice:
+        return strip_style(spoken)
     return apply_style(spoken, choose_tag(user_text, mode, tone, spoken))
 
 
@@ -608,12 +624,32 @@ async def chat_completions(request: Request):
             repeat_used = True
         return swapped
 
+    wants_more = caller_wants_more(messages)
+
+    def _safe_pitch():
+        return (policy.get("safe_pitch") or "").strip() or DEFAULT_SAFE_PITCH
+
+    def _looks_like_handoff(text):
+        text = (text or "").strip()
+        if not text:
+            return False
+        markers = (
+            "इसकी सही जानकारी मेरे पास",
+            "यह detail मेरे पास इस call पर नहीं है",
+            "अपुष्ट बात नहीं",
+            "I don't have the details of this call",
+        )
+        return any(marker in text for marker in markers)
+
     def _unanswered_fallback():
         """Speak the handoff when the model only calls the handoff tool.
 
-        A no plus a new question still gets the next unsaid question, not the
-        one they already answered.
+        If the caller just said yes / tell me more, never dump the refusal
+        line — pitch from FACTS instead (model sometimes tool-calls handoff
+        when the org name in the prompt disagrees with the product).
         """
+        if wants_more:
+            return _safe_pitch()
         lines = [handoff]
         if dialogue is not None and declined_pending(last_user):
             nxt = fill_locum(next_unsaid_ask(dialogue, current), policy)
@@ -621,14 +657,22 @@ async def chat_completions(request: Request):
                 lines.append(nxt)
         return " ".join(line for line in lines if line).strip()
 
-    rewritten = force_sampling(body, include_handoff=not closing)
+    def _rewrite_refusal(text):
+        if wants_more and _looks_like_handoff(text):
+            log.info("replaced handoff parroting with safe pitch user=%r", (last_user or "")[:80])
+            return _safe_pitch()
+        return text
+
+    # Do not offer request_handoff on a yes/tell-me turn — the model overuses it.
+    rewritten = force_sampling(body, include_handoff=not closing and not wants_more)
     rewritten["messages"] = prepare_messages(messages, prompt)
     rewritten["model"] = MODEL_NAME
     rewritten.pop("metadata", None)
     rewritten.pop("campaign_id", None)
     rewritten.pop("call_request_id", None)
-    if caller_wants_more(messages) and not closing:
+    if wants_more and not closing:
         rewritten = without_end_call(rewritten)
+        rewritten = without_handoff(rewritten)
 
     headers = {"Authorization": f"Bearer {UPSTREAM_KEY}"}
     facts = policy.get("facts") or ""
@@ -640,6 +684,12 @@ async def chat_completions(request: Request):
         async with httpx.AsyncClient(timeout=60.0) as client:
             upstream = await client.post(f"{UPSTREAM}/chat/completions", json=rewritten, headers=headers)
         if upstream.status_code >= 400:
+            log.error(
+                "upstream llm error status=%s campaign=%s body=%s",
+                upstream.status_code,
+                campaign_id,
+                upstream.text[:300],
+            )
             return JSONResponse(completion(handoff, stream=False), status_code=200)
         payload = upstream.json()
         message = ((payload.get("choices") or [{}])[0].get("message")) or {}
@@ -651,6 +701,7 @@ async def chat_completions(request: Request):
         else:
             guarded, violations = guard_text(message.get("content") or "", facts, forbidden, competitors, handoff)
             guarded = _swap_repeated_question(guarded)
+            guarded = _rewrite_refusal(guarded)
         if follow:
             guarded = _without_new_question(guarded)
         guarded = styled(guarded, policy, last_user, graph_mode, tone)
@@ -737,6 +788,7 @@ async def chat_completions(request: Request):
         def speak(text):
             nonlocal spoke, ttft_ms, out_chars
             text = _swap_repeated_question(text)
+            text = _rewrite_refusal(text)
             if follow:
                 text = _without_new_question(text)
             text = styled(text, policy, last_user, graph_mode, tone)
@@ -753,6 +805,13 @@ async def chat_completions(request: Request):
                 "POST", f"{UPSTREAM}/chat/completions", json=rewritten, headers=headers
             ) as upstream:
                 if upstream.status_code >= 400:
+                    detail = (await upstream.aread()).decode("utf-8", "replace")[:300]
+                    log.error(
+                        "upstream llm error status=%s campaign=%s body=%s",
+                        upstream.status_code,
+                        campaign_id,
+                        detail,
+                    )
                     yield chunk(handoff, finish="stop")
                     yield "data: [DONE]\n\n"
                     return

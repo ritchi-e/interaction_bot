@@ -21,6 +21,13 @@ DEFAULT_FEMALE = os.environ.get("MAYA_VOICE_FEMALE", "Ahana")
 DEFAULT_MALE = os.environ.get("MAYA_VOICE_MALE", "Ritvik")
 DEFAULT_EN_FEMALE = os.environ.get("MAYA_VOICE_EN_FEMALE", "Tanushree")
 DEFAULT_EN_MALE = os.environ.get("MAYA_VOICE_EN_MALE", "Siddhant")
+# Maya itself rejects speed != 1.0; optional slowdown is applied as PCM
+# time-stretch in this proxy when MAYA_SPEECH_SPEED < 1.
+try:
+    DEFAULT_SPEED = float(os.environ.get("MAYA_SPEECH_SPEED", "1.0"))
+except ValueError:
+    DEFAULT_SPEED = 1.0
+DEFAULT_SPEED = min(1.0, max(0.7, DEFAULT_SPEED))
 
 # Campaign model id → (Maya voice, language). Hinglish uses Hindi lang;
 # Maya handles Latin loanwords better with its normaliser than a forced en tag.
@@ -33,8 +40,11 @@ _PRESETS: dict[str, tuple[str, str]] = {
     "en_male": (DEFAULT_EN_MALE, "en"),
 }
 
+# Context-guard / Svara tags. Maya has no style controls for these — if left
+# in the text they are spoken as words ("neutral", "clear", …).
 _STYLE_TAG = re.compile(
-    r"</?(?:chat|happy|sad|angry|excited|whisper|laughs?|pause|short_pause|long_pause)[^>]*>",
+    r"</?(?:neutral|formal|chat|clear|happy|surprise|sad|fear|anger|disgust|"
+    r"angry|excited|whisper|laughs?|pause|short_pause|long_pause)[^>]*>",
     re.IGNORECASE,
 )
 
@@ -57,28 +67,99 @@ def _authorized(authorization: str | None, x_api_key: str | None) -> bool:
     return authorization.strip() == SPEECH_API_TOKEN
 
 
-def _clean_text(text: str) -> str:
+def _dot_word(language: str) -> str:
+    # Hindi (and other Indic) voices often skip the English word "dot"; Maya's
+    # own URL TN says "डॉट" for known TLDs. .online is not in that TLD list.
+    lang = (language or "hi").lower()
+    if lang.startswith("en"):
+        return "dot"
+    return "डॉट"
+
+
+def _clean_text(text: str, language: str = "hi") -> str:
     cleaned = _STYLE_TAG.sub(" ", text or "")
+    spoken_dot = _dot_word(language)
+    # Literal period in phonwa.online is silent; force a spoken separator.
+    cleaned = re.sub(
+        rf"\bphonwa(?:\.online|\s+dot\s+online|\s+डॉट\s+online)\b",
+        f"phonwa {spoken_dot} online",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        rf"\b([\w\-]+)(?:\.online|\s+dot\s+online|\s+डॉट\s+online)\b",
+        rf"\1 {spoken_dot} online",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
     return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _resolve_speed(body: dict[str, Any]) -> float:
+    raw = body.get("speed", DEFAULT_SPEED)
+    try:
+        speed = float(raw)
+    except (TypeError, ValueError):
+        speed = DEFAULT_SPEED
+    return min(1.0, max(0.7, speed))
+
+
+def _stretch_pcm_s16le(chunk: bytes, speed: float, carry: bytes = b"") -> tuple[bytes, bytes]:
+    """Naive linear time-stretch for mono s16le PCM. Pitch shifts slightly.
+
+    Returns (out_bytes, leftover_odd_byte_or_incomplete_frame).
+    """
+    if speed >= 0.999 or not chunk and not carry:
+        return chunk, b""
+    data = carry + chunk
+    if len(data) < 2:
+        return b"", data
+    # Keep an even number of bytes (complete samples).
+    if len(data) % 2:
+        leftover = data[-1:]
+        data = data[:-1]
+    else:
+        leftover = b""
+    import array
+    import math
+
+    samples = array.array("h")
+    samples.frombytes(data)
+    if not samples:
+        return b"", leftover
+    ratio = 1.0 / speed
+    out_len = max(1, int(math.floor(len(samples) * ratio)))
+    out = array.array("h", [0] * out_len)
+    last = len(samples) - 1
+    for i in range(out_len):
+        src = i / ratio
+        left = int(src)
+        if left >= last:
+            out[i] = samples[last]
+            continue
+        frac = src - left
+        out[i] = int(samples[left] * (1.0 - frac) + samples[left + 1] * frac)
+    return out.tobytes(), leftover
 
 
 def _resolve(body: dict[str, Any]) -> tuple[str, str, str]:
     model = str(body.get("model") or "").strip()
     voice = str(body.get("voice") or "").strip()
     language = str(body.get("language") or body.get("lang") or "").strip().lower()
-    text = _clean_text(str(body.get("input") or body.get("text") or ""))
-    if not text:
-        raise HTTPException(status_code=400, detail="input is required")
 
     key = model if model in _PRESETS else (voice if voice in _PRESETS else "")
     if key:
         maya_voice, lang = _PRESETS[key]
-        return text, maya_voice, language or lang
+        resolved_lang = language or lang
+    elif voice and voice.lower() not in {"alloy", "echo", "fable", "onyx", "nova", "shimmer"}:
+        maya_voice, resolved_lang = voice, language or "hi"
+    else:
+        maya_voice, resolved_lang = DEFAULT_FEMALE, language or "hi"
 
-    # Pass through a real Maya voice name; default language/voice otherwise.
-    if voice and voice.lower() not in {"alloy", "echo", "fable", "onyx", "nova", "shimmer"}:
-        return text, voice, language or "hi"
-    return text, DEFAULT_FEMALE, language or "hi"
+    text = _clean_text(str(body.get("input") or body.get("text") or ""), resolved_lang)
+    if not text:
+        raise HTTPException(status_code=400, detail="input is required")
+    return text, maya_voice, resolved_lang
 
 
 @app.get("/health")
@@ -157,11 +238,13 @@ async def speech(
     response_format = str(body.get("response_format") or "pcm").lower()
     if response_format not in {"pcm", "wav", "mp3", "opus", "flac"}:
         response_format = "pcm"
+    speed = _resolve_speed(body)
 
     payload = {
         "input": text,
         "voice": voice,
         "language": language,
+        # Maya rejects speed != 1.0; slowdown is applied below on PCM.
         "response_format": response_format,
         "model": "maya3",
         "normalize": body.get("normalize", True),
@@ -184,15 +267,33 @@ async def speech(
     media = upstream.headers.get("content-type") or (
         "audio/pcm" if response_format == "pcm" else f"audio/{response_format}"
     )
+    stretch = response_format == "pcm" and speed < 0.999
 
     async def stream():
+        carry = b""
         try:
             async for chunk in upstream.aiter_bytes():
-                if chunk:
+                if not chunk:
+                    continue
+                if not stretch:
                     yield chunk
+                    continue
+                out, carry = _stretch_pcm_s16le(chunk, speed, carry)
+                if out:
+                    yield out
+            if stretch and carry:
+                # Flush a trailing odd byte as silence so the stream ends cleanly.
+                out, _ = _stretch_pcm_s16le(carry + b"\x00", speed, b"")
+                if out:
+                    yield out
         finally:
             await upstream.aclose()
             await client.aclose()
 
-    headers = {"X-Sample-Rate": "24000", "X-Maya-Voice": voice, "X-Maya-Language": language}
+    headers = {
+        "X-Sample-Rate": "24000",
+        "X-Maya-Voice": voice,
+        "X-Maya-Language": language,
+        "X-Maya-Speed": f"{speed:.3f}",
+    }
     return StreamingResponse(stream(), media_type=media, headers=headers)

@@ -114,17 +114,29 @@ def load_graphs() -> dict[str, DialogueGraph]:
                 terminal=bool(item.get("terminal")),
                 tone=str(item.get("tone") or "cheerful"),
             )
-        graph = DialogueGraph(
-            campaign_id=str(raw["campaign_id"]),
-            start=str(raw.get("start") or "ask_time"),
-            steps=steps,
-            off_topic_markers=tuple(raw.get("off_topic_markers") or ()),
-            redirects=tuple(raw.get("redirects") or ()),
-            speech="hinglish" if raw.get("speech") == "hinglish" else "hi",
-            flow="booking" if raw.get("flow") == "booking" else "sales",
-        )
-        found[graph.campaign_id] = graph
-        log.info("dialogue graph loaded campaign=%s file=%s", graph.campaign_id, path.name)
+        ids = [str(raw.get("campaign_id") or "").strip()]
+        for extra in raw.get("campaign_ids") or []:
+            value = str(extra or "").strip()
+            if value and value not in ids:
+                ids.append(value)
+        ids = [item for item in ids if item]
+        if not ids:
+            message = f"{path.name}: campaign_id is required"
+            errors.append(message)
+            log.warning("dialogue graph not loaded: %s", message)
+            continue
+        for campaign_id in ids:
+            graph = DialogueGraph(
+                campaign_id=campaign_id,
+                start=str(raw.get("start") or "ask_time"),
+                steps=steps,
+                off_topic_markers=tuple(raw.get("off_topic_markers") or ()),
+                redirects=tuple(raw.get("redirects") or ()),
+                speech="hinglish" if raw.get("speech") == "hinglish" else "hi",
+                flow="booking" if raw.get("flow") == "booking" else "sales",
+            )
+            found[campaign_id] = graph
+            log.info("dialogue graph loaded campaign=%s file=%s", campaign_id, path.name)
     _GRAPH_ERRORS = errors
     return found
 

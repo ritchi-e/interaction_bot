@@ -154,6 +154,39 @@ def _last_user_text(messages):
     return last
 
 
+def _last_assistant_text(messages):
+    last = ""
+    for message in messages or []:
+        if message.get("role") == "assistant":
+            last = message_text(message)
+    return last
+
+
+def _assistant_invited_more(text):
+    """True when the bot just asked permission to continue / pitch.
+
+    A bare "thank you" after that is usually polite acknowledgment (or noisy
+    English STT), not a request to hang up.
+    """
+    text = (text or "").strip()
+    if not text:
+        return False
+    if text.endswith(("?", "؟", "？")):
+        return True
+    return bool(
+        re.search(
+            r"("
+            r"बता सकता|बता सकती|बता सकूँ|बताऊँ|बता दूँ|बता दूं|"
+            r"क्या मैं|क्या आपके पास|क्या आप|"
+            r"may I|can I|shall I|want me to|would you like|"
+            r"tell you|fit हो सकता"
+            r")",
+            text,
+            re.IGNORECASE,
+        )
+    )
+
+
 def _tail_clauses(text, limit=2):
     """Last clause(s) — hangup words often arrive after earlier questions in STT."""
     parts = [p.strip() for p in _CLAUSE_SPLIT.split(text or "") if p and p.strip()]
@@ -162,7 +195,7 @@ def _tail_clauses(text, limit=2):
     return parts[-limit:]
 
 
-def _utterance_is_done(text, *, soft=False):
+def _utterance_is_done(text, *, soft=False, allow_bare_thanks=True):
     text = (text or "").strip()
     if not text:
         return False
@@ -172,7 +205,7 @@ def _utterance_is_done(text, *, soft=False):
         return True
     if BARE_NO_RE.match(text):
         return True
-    if BARE_THANKS_RE.match(text):
+    if allow_bare_thanks and BARE_THANKS_RE.match(text):
         return True
     return bool(re.fullmatch(r"(bas|bass|बस)[\s.!?।]*", text, re.IGNORECASE))
 
@@ -186,17 +219,19 @@ def caller_is_done(messages):
     last = _last_user_text(messages).strip()
     if not last:
         return False
-    if _utterance_is_done(last, soft=False):
+    # After "may I tell you more?", bare thanks is not a hangup.
+    allow_thanks = not _assistant_invited_more(_last_assistant_text(messages))
+    if _utterance_is_done(last, soft=False, allow_bare_thanks=allow_thanks):
         return True
     # Only the final clause: an earlier "धन्यवाद" before a new question is not done.
     tails = _tail_clauses(last, limit=1)
-    if tails and _utterance_is_done(tails[0], soft=True):
+    if tails and _utterance_is_done(tails[0], soft=True, allow_bare_thanks=allow_thanks):
         return True
     # Last few words only (romanised STT often has no punctuation).
     words = last.split()
     if len(words) > 3:
         tail = " ".join(words[-4:])
-        if _utterance_is_done(tail, soft=True):
+        if _utterance_is_done(tail, soft=True, allow_bare_thanks=allow_thanks):
             return True
     return False
 
@@ -219,7 +254,14 @@ def caller_wants_more(messages):
     if caller_is_done(messages):
         return False
     last = _last_user_text(messages)
-    return bool(WANT_RE.search(last))
+    if WANT_RE.search(last):
+        return True
+    # Polite "thank you" right after an invite question → continue the pitch.
+    if BARE_THANKS_RE.match((last or "").strip()) and _assistant_invited_more(
+        _last_assistant_text(messages)
+    ):
+        return True
+    return False
 
 
 def without_end_call(body):
@@ -231,6 +273,24 @@ def without_end_call(body):
             continue
         kept.append(tool)
     updated["tools"] = kept
+    return updated
+
+
+def without_handoff(body):
+    """Drop request_handoff so a yes / tell-me turn cannot dump the refusal line."""
+    updated = dict(body)
+    kept = []
+    for tool in body.get("tools") or []:
+        name = ((tool.get("function") or {}).get("name")) or ""
+        if name == "request_handoff":
+            continue
+        kept.append(tool)
+    if kept:
+        updated["tools"] = kept
+    else:
+        # OpenAI rejects an empty tools array.
+        updated.pop("tools", None)
+        updated.pop("tool_choice", None)
     return updated
 
 

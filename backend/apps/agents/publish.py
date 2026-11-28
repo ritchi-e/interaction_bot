@@ -8,7 +8,7 @@ from apps.agents.definition import build_workflow_definition
 from apps.agents.dograh_admin import DograhAdmin
 from apps.agents.model_overrides import build_model_overrides
 from apps.calls.dograh import DograhError
-from apps.campaigns.prompt_compiler import facts_block
+from apps.campaigns.prompt_compiler import brand_business_name, facts_block
 
 
 def _guard():
@@ -29,8 +29,7 @@ def _guard():
 
 def validate_spoken_lines(campaign, *lines):
     context = campaign.context
-    profile = getattr(campaign.organisation, "profile", None)
-    business_name = profile.display_name if profile and profile.display_name else campaign.organisation.name
+    business_name = brand_business_name(campaign)
     facts = facts_block(context, business_name)
     forbidden = context.forbidden_topics or []
     competitors = context.competitors or []

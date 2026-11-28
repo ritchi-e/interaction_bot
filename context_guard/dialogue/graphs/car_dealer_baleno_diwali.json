@@ -1,0 +1,86 @@
+{
+  "campaign_ids": [
+    "58360f88-2934-4131-8f8a-0a6ca167bec9",
+    "449fbddd-d865-4f44-959d-114cb41e60ce"
+  ],
+  "campaign_id": "58360f88-2934-4131-8f8a-0a6ca167bec9",
+  "start": "pitch",
+  "speech": "hinglish",
+  "flow": "sales",
+  "off_topic_markers": [
+    "बाइक",
+    "bike",
+    "स्कूटर",
+    "scooter",
+    "ट्रैक्टर",
+    "tractor",
+    "प्रॉपर्टी",
+    "property",
+    "क्रिकेट",
+    "cricket",
+    "चुनाव",
+    "election",
+    "राजनीति",
+    "नौकरी",
+    "job"
+  ],
+  "redirects": [
+    "वाह, अच्छी बात है! पर आज मैं सिर्फ़ हमारे Baleno के Diwali offers की बात करने आई हूँ। {reask}",
+    "जी, उसके बारे में showroom में हमारे executive अच्छे से बता पाएँगे। चलिए, मैं आपको Diwali offer की बात बता दूँ। {reask}",
+    "समझ गई! फ़िलहाल मैं आपको Baleno के Diwali offers के बारे में बता रही हूँ, बस थोड़ा सा समय लूँगी। {reask}"
+  ],
+  "steps": {
+    "pitch": {
+      "goal": "Share the Baleno Diwali benefit and free accessories, then ask if they want the rest of the offers. Do not repeat the greeting.",
+      "ask": "धन्यवाद! Diwali के मौक़े पर Vanya Suzuki में Baleno पर Dhamaka offers चल रहे हैं। Baleno पर चालीस हज़ार रुपये तक का Diwali benefit है, और दस हज़ार रुपये की accessories भी मुफ़्त। क्या मैं बाकी offers भी बता दूँ?",
+      "reask": "बस थोड़ा सा समय लूँगी। क्या मैं बाकी offers बता दूँ?",
+      "on_yes": "exchange_finance",
+      "on_no": "persuade",
+      "on_done": "close",
+      "tone": "cheerful"
+    },
+    "exchange_finance": {
+      "goal": "Share exchange bonus and zero processing fee, then ask how to take the offer.",
+      "ask": "और अगर पुरानी कार exchange करें, तो पच्चीस हज़ार रुपये तक का extra bonus मिल रहा है। Finance लेना चाहें, तो loan की processing fee भी नहीं लग रही। क्या मैं बताऊँ कि इन offers का फ़ायदा कैसे उठा सकते हैं?",
+      "reask": "तो क्या मैं बताऊँ कि offer का फ़ायदा कैसे लें?",
+      "on_yes": "visit",
+      "on_no": "persuade",
+      "on_done": "close",
+      "tone": "cheerful"
+    },
+    "visit": {
+      "goal": "Invite a free Civil Lines showroom visit and test drive. Note interest only; do not book a time.",
+      "ask": "सबसे आसान तरीका है हमारे Civil Lines showroom आकर Baleno का free test drive लेना, उसमें कोई बाध्यता नहीं है। क्या मैं आपके लिए showroom visit और test drive note कर लूँ?",
+      "reask": "क्या मैं आपके लिए बस एक visit note कर लूँ? समय हमारे executive आपसे पूछकर तय कर लेंगे।",
+      "on_yes": "confirm",
+      "on_no": "persuade",
+      "on_done": "close",
+      "tone": "cheerful"
+    },
+    "confirm": {
+      "goal": "Confirm the visit note and invite any variant preference or final question. Do not set a date or time.",
+      "ask": "बहुत बढ़िया! मैंने आपके लिए note कर लिया है। हमारे sales executive जल्द आपको call करके सही समय तय कर लेंगे। Showroom सुबह ग्यारह बजे से शाम पाँच बजे तक खुला रहता है, और offer बारह नवंबर तक है। Baleno के Sigma, Delta, Zeta या Alpha में से जो variant आपको पसंद हो, वो अभी बता सकते हैं, मैं उसे भी note कर लूँगी। और कोई सवाल हो तो बेझिझक पूछ लीजिए।",
+      "reask": "Variant या कोई सवाल हो तो बेझिझक बताइए।",
+      "on_yes": "close",
+      "on_no": "close",
+      "on_done": "close",
+      "tone": "calm"
+    },
+    "persuade": {
+      "goal": "One soft sales try after the first no. A second no ends the call.",
+      "ask": "जी, समझ सकती हूँ कि आप व्यस्त होंगे। बस इतना बता दूँ कि test drive बिल्कुल free है और कोई बाध्यता नहीं है। क्या मैं आपके लिए बस एक visit note कर लूँ?",
+      "reask": "बस एक visit note करना है, और कुछ नहीं।",
+      "on_yes": "confirm",
+      "on_no": "close",
+      "on_done": "close",
+      "tone": "calm"
+    },
+    "close": {
+      "goal": "End the call. The closing line is spoken by the end step, not here.",
+      "ask": "",
+      "reask": "",
+      "on_done": "close",
+      "terminal": true
+    }
+  }
+}

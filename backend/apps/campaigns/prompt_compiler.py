@@ -106,6 +106,18 @@ def speaker_gender(voice_name):
     return "feminine"
 
 
+def brand_business_name(campaign):
+    """Product brand spoken on the call — may differ from the tenant org name."""
+    name = (getattr(campaign, "name", None) or "").strip().lower()
+    if name == "phonwa originals":
+        return "Phonwa"
+    business = campaign.organisation
+    profile = getattr(business, "profile", None)
+    if profile and profile.display_name:
+        return profile.display_name
+    return business.name
+
+
 def facts_block(context, business_name):
     lines = [f"Business: {business_name}"]
     if context.goal:
@@ -123,8 +135,10 @@ def facts_block(context, business_name):
     if faqs:
         lines.append("FAQs:")
         lines.extend(faqs)
+    # Keep this terse so the model does not parrot the refusal as its default reply.
     lines.append(
-        "Last-resort line, only for a real teammate follow-up or a price you must not invent: "
+        "Only if they insist on something not written above, say briefly you will have "
+        "the team follow up — do not open with that line after a yes or a product question: "
         f"{context.handoff_message}"
     )
     return "\n".join(lines)
@@ -132,9 +146,7 @@ def facts_block(context, business_name):
 
 def compile_system_prompt(campaign):
     context = campaign.context
-    business = campaign.organisation
-    profile = getattr(business, "profile", None)
-    business_name = profile.display_name if profile and profile.display_name else business.name
+    business_name = brand_business_name(campaign)
     facts = facts_block(context, business_name)
     language = LANGUAGE_LINES.get(campaign.language, LANGUAGE_LINES["hi"])
     agent = getattr(campaign, "agent_profile", None)

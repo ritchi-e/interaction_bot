@@ -4,17 +4,18 @@ import { cn } from "@/lib/utils";
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-md text-sm font-medium transition disabled:opacity-50",
+  "inline-flex items-center justify-center rounded-full font-ui text-sm font-semibold tracking-tight transition disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-pine text-white hover:bg-pine/90",
-        outline: "border border-line bg-white hover:bg-paper",
-        ghost: "hover:bg-line/60",
+        default: "bg-lilac text-ink hover:bg-lilac-soft",
+        dark: "bg-ink text-bone hover:bg-coral hover:text-ink",
+        outline: "border border-line bg-white text-ink hover:border-ink/30",
+        ghost: "hover:bg-ink/[0.04]",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "h-8 px-3 text-xs",
+        default: "h-10 px-5",
+        sm: "h-8 px-3.5 text-xs",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
@@ -37,7 +38,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
     <input
       {...props}
       className={cn(
-        "h-10 w-full rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-pine",
+        "h-10 w-full rounded-xl border border-line bg-white px-3 font-sans text-sm outline-none transition focus:border-lilac focus:ring-2 focus:ring-lilac/30",
         props.className,
       )}
     />
@@ -49,7 +50,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     <textarea
       {...props}
       className={cn(
-        "min-h-24 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-pine",
+        "min-h-24 w-full rounded-xl border border-line bg-white px-3 py-2 font-sans text-sm outline-none transition focus:border-lilac focus:ring-2 focus:ring-lilac/30",
         props.className,
       )}
     />
@@ -57,9 +58,34 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-line bg-white p-5 shadow-sm", className)} {...props} />;
+  return (
+    <div
+      className={cn("rounded-2xl border border-line bg-white p-5 shadow-[0_1px_0_rgba(14,19,23,0.03)]", className)}
+      {...props}
+    />
+  );
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  return <label className="mb-1 block text-sm font-medium text-ink/80">{children}</label>;
+  return <label className="mb-1.5 block font-ui text-xs font-semibold tracking-wide text-ink/70">{children}</label>;
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 className="font-ui text-3xl font-medium tracking-[-0.06em] text-ink">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-2xl text-sm text-muted">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
 }

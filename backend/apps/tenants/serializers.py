@@ -42,10 +42,12 @@ class LoginSerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     organisation_name = serializers.CharField(source="organisation.name", read_only=True)
     organisation_slug = serializers.CharField(source="organisation.slug", read_only=True)
+    name = serializers.CharField(source="first_name", required=False, allow_blank=True, max_length=150)
 
     class Meta:
         model = User
-        fields = ["id", "email", "organisation", "organisation_name", "organisation_slug"]
+        fields = ["id", "email", "name", "organisation", "organisation_name", "organisation_slug"]
+        read_only_fields = ["id", "email", "organisation", "organisation_name", "organisation_slug"]
 
 
 class BusinessProfileSerializer(serializers.ModelSerializer):
