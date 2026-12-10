@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { EvervaultCard } from "./EvervaultCard";
 import {
   CountUp,
@@ -91,26 +91,6 @@ function ArrowMark({ dir = "ne" }: { dir?: "ne" | "se" | "up" }) {
 export function PhonwaHome() {
   const [activeStep, setActiveStep] = useState(0);
   const [navOpen, setNavOpen] = useState(false);
-  const [toast, setToast] = useState("");
-  const [toastShow, setToastShow] = useState(false);
-  const toastTimer = useRef<number | null>(null);
-
-  function showToast(message: string) {
-    setToast(message);
-    setToastShow(true);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastShow(false), 3200);
-  }
-
-  function onContactClick() {
-    window.setTimeout(() => showToast("Tell us what you want your first agent to do."), 350);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    };
-  }, []);
 
   return (
     <PhonwaSmoothScroll>
@@ -144,12 +124,9 @@ export function PhonwaHome() {
               </a>
             </nav>
             <div className="header-actions">
-              <Link className="text-link header-login" href="/login?mode=login">
-                Sign in <ArrowMark />
-              </Link>
-              <a className="button button-dark header-cta" href="#contact" onClick={onContactClick}>
+              <Link className="button button-dark header-cta" href="/contact">
                 Book a walkthrough <ArrowMark />
-              </a>
+              </Link>
               <button
                 className="menu-toggle"
                 type="button"
@@ -322,9 +299,9 @@ export function PhonwaHome() {
                   No lengthy implementation. No mystery handoff. Your team stays in control as Phonwa learns the way you
                   work.
                 </p>
-                <a className="button button-dark" href="#contact" onClick={onContactClick}>
+                <Link className="button button-dark" href="/contact">
                   See it in action <ArrowMark />
-                </a>
+                </Link>
               </Reveal>
 
               <Stagger className="steps-list" stagger={0.12} delay={0.1}>
@@ -390,9 +367,9 @@ export function PhonwaHome() {
                   <em>count for more.</em>
                 </h2>
                 <p>See what a voice agent built around your business can do.</p>
-                <a className="button button-lime" href="mailto:hello@phonwa.ai">
+                <Link className="button button-lime" href="/contact">
                   Talk to the Phonwa team <ArrowMark />
-                </a>
+                </Link>
               </Reveal>
               <Reveal dir="right" delay={0.2} duration={1} className="cta-evervault" distance={80}>
                 <EvervaultCard />
@@ -418,13 +395,9 @@ export function PhonwaHome() {
                 </div>
                 <div>
                   <span className="footer-label">Connect</span>
-                  <a href="mailto:hello@phonwa.ai">hello@phonwa.ai</a>
-                  <a href="#contact" onClick={onContactClick}>
-                    Book a walkthrough
-                  </a>
-                  <a href="/login?mode=login">
-                  Sign in <ArrowMark />
-                </a>
+                  <a href="mailto:hello@24phonwa.online">hello@24phonwa.online</a>
+                  <Link href="/contact">Book a walkthrough</Link>
+                  <Link href="/contact">Contact</Link>
                 </div>
                 <div>
                   <span className="footer-label">Read</span>
@@ -438,13 +411,10 @@ export function PhonwaHome() {
               <span>© {new Date().getFullYear()} Phonwa Technologies</span>
               <span>Made for conversations worth having.</span>
               <a href="#top">
-              Back to top <ArrowMark dir="up" />
-            </a>
+                Back to top <ArrowMark dir="up" />
+              </a>
             </div>
           </footer>
-        </div>
-        <div className={`toast${toastShow ? " show" : ""}`} role="status" aria-live="polite">
-          {toast}
         </div>
       </div>
     </PhonwaSmoothScroll>

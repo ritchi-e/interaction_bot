@@ -18,7 +18,7 @@ const columns = [
     links: [
       { label: "About", href: "#about" },
       { label: "Sign in", href: "/login?mode=login" },
-      { label: "Contact", href: "mailto:hello@phonwa.online" },
+      { label: "Contact", href: "mailto:hello@24phonwa.online" },
     ],
   },
   {

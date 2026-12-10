@@ -16,3 +16,4 @@ dist/
 weights/
 *.safetensors
 dograh/
+.vercel

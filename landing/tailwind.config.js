@@ -1,0 +1,76 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        paper: "#fbf9f4",
+        ink: "#0e1317",
+        bone: "#f4f0e8",
+        lilac: "#C9B6FF",
+        "lilac-soft": "#B09AFF",
+        coral: "#ff7658",
+        sky: "#9eb7ff",
+        muted: "#667278",
+        pine: "#5B3FA8",
+        line: "#e6e1d6",
+        "ink-soft": "#151c21",
+        "ink-card": "#1a2329",
+        phonwa: {
+          snow: "#fbf9f4",
+          mist: "#E8E4F0",
+          ink: "#0e1317",
+          mute: "#667278",
+          line: "#e6e1d6",
+          cyan: "#C9B6FF",
+          "cyan-deep": "#B09AFF",
+          teal: "#5B3FA8",
+          navy: "#0e1317",
+          glow: "rgba(201, 182, 255, 0.22)",
+          glass: "rgba(251, 249, 244, 0.82)",
+          "glass-border": "rgba(14, 19, 23, 0.1)",
+          cream: "#fbf9f4",
+          saffron: "#ff7658",
+          marigold: "#C9B6FF",
+          indigo: "#5B3FA8",
+          terracotta: "#ff7658",
+          chalk: "#f4f0e8",
+          midnight: "#0e1317",
+          ash: "#9da8ad",
+        },
+      },
+      fontFamily: {
+        sans: ["DM Sans", "Helvetica Neue", "sans-serif"],
+        ui: ["Sora", "Helvetica Neue", "sans-serif"],
+        display: ["Instrument Serif", "Georgia", "serif"],
+        serif: ["Instrument Serif", "Georgia", "serif"],
+        hindi: ["Baloo 2", "Noto Sans Devanagari", "sans-serif"],
+      },
+      keyframes: {
+        "phonwa-marquee": {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
+        "phonwa-float": {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-8px)" },
+        },
+      },
+      animation: {
+        "phonwa-marquee": "phonwa-marquee 36s linear infinite",
+        "phonwa-float": "phonwa-float 4.8s ease-in-out infinite",
+      },
+      borderRadius: {
+        doodle: "255px 15px 225px 15px / 15px 225px 15px 255px",
+        "doodle-sm": "40px 12px 36px 14px / 12px 36px 14px 40px",
+      },
+      boxShadow: {
+        doodle: "3px 3px 0 rgba(42, 34, 24, 0.12)",
+        "doodle-lg": "5px 5px 0 rgba(42, 34, 24, 0.14)",
+        soft: "0 18px 50px -28px rgba(14, 19, 23, 0.28)",
+        panel: "0 1px 0 rgba(255,255,255,0.7) inset, 0 20px 50px -30px rgba(14, 19, 23, 0.18)",
+      },
+    },
+  },
+  plugins: [],
+};
